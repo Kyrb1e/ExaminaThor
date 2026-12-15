@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ExaminaThor</title>
+<meta name="claude:search" content="ExaminaThor adalah timer ujian. Pengawas mengisi mata kuliah, dosen pengampu, durasi dan jam mulai, lalu layar menampilkan jam, sisa waktu, dan persentase ujian berjalan.">
+<style>
+:root{color-scheme:light;--bg:#f4f4f4;--card:#fff;--ink:#0a0a0a;--mut:#555;--line:#d4d4d4}
+:root[data-theme=dark]{color-scheme:dark;--bg:#000;--card:#0d0d0d;--ink:#fff;--mut:#aaa;--line:#333}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;min-height:100vh}
+main{max-width:1100px;margin:auto;padding:12px 20px}
+h1{margin:0 0 4px;font-size:clamp(28px,4vw,42px);letter-spacing:.5px}h1 b{color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+label{display:block;font-weight:600;font-size:14px;color:var(--mut)}
+input,select{width:100%;margin-top:6px;padding:11px 12px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px}
+button{font:inherit;font-weight:700;padding:11px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--ink);border-color:var(--ink);color:var(--card)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:16px 0}
+.wide{grid-column:1/-1}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#view{text-align:center;display:flex;flex-direction:column;justify-content:space-evenly;height:calc(100dvh - 100px);padding:12px 16px;overflow:auto}
+:fullscreen body{overflow:auto}:fullscreen .top{display:none}:fullscreen main{padding:12px}:fullscreen #view{height:calc(100dvh - 24px)}
+#vMk{font-size:clamp(22px,min(4.5vw,6vh),54px);margin:0;line-height:1.15}
+#vDs{font-size:clamp(15px,min(2.2vw,3vh),26px);color:var(--mut);margin:0}
+#left{font-size:clamp(56px,min(17vw,21vh),220px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.sub{color:var(--mut);font-weight:600}
+.barw{position:relative;margin:22px 0 24px}
+.bar{height:clamp(18px,3.2vh,26px);background:var(--line);border-radius:99px;overflow:hidden}
+#ticks{position:absolute;inset:0;pointer-events:none}
+.tk{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1.5px;background:var(--card);box-shadow:0 0 0 1px var(--ink);border-radius:2px}
+.tk.r{width:4px;margin-left:-2px}
+.tk i{position:absolute;left:50%;transform:translateX(-50%);font:700 12px/1 system-ui;font-style:normal;color:var(--mut);white-space:nowrap;box-shadow:none}
+.tk:not(.r) i{top:calc(100% + 5px)}.tk.r i{bottom:calc(100% + 5px);color:var(--ink)}
+#fill{height:100%;width:0;background:var(--ink)}
+#pct{font-size:clamp(26px,min(5vw,6vh),56px);font-weight:800;font-variant-numeric:tabular-nums}
+.stats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px 12px;margin:0}
+.stats div{font-size:clamp(20px,min(3vw,4.5vh),36px);font-weight:700;font-variant-numeric:tabular-nums}
+.stats span{display:block;font-size:13px;color:var(--mut);font-weight:600}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+h1 svg{width:.8em;height:1em;vertical-align:-.12em;fill:currentColor}
+.dsr{display:flex;gap:8px;align-items:end}.dsr button{margin:0}
+#dosen{display:grid;gap:8px;margin:6px 0 8px}#dosen input{margin:0}
+.warn #status,.bad #status{color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:4px 14px;display:inline-block;margin-bottom:8px}
+.bad #status{background:var(--ink);color:var(--card)}
+.warn #fill,.bad #fill{background:repeating-linear-gradient(45deg,var(--ink) 0 12px,var(--mut) 12px 24px)}
+#quote{font-size:clamp(16px,min(2.4vw,3.4vh),30px);font-style:italic;border-block:1px solid var(--line);padding:clamp(6px,1.5vh,12px) 0;margin:0}
+#view button{padding:9px 14px}
+@keyframes fl{50%{background:var(--ink);color:var(--card)}}
+#view.ring{animation:fl 1s steps(1) infinite}
+#view.ring #vDs,#view.ring .stats span,#view.ring .sub{color:inherit}
+@media (prefers-reduced-motion:reduce){#view.ring{animation:none;outline:6px solid var(--ink)}}
+#quote:empty,#quote[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><h1><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M9 0 1 12h5l-1 8 10-13H9z"/></svg> Examina<b>Thor</b></h1><span class="row"><button type="button" id="full2">Layar penuh</button><button type="button" id="theme"></button></span></div>
+
+<form id="setup" class="card">
+  <div class="sub">Pengaturan oleh pengawas ujian</div>
+  <div class="grid">
+    <label class="wide">Mata kuliah<input id="mk" list="lmk" required placeholder="Ketik nama atau kode, mis. MT2103" autocomplete="off"></label>
+    <div class="wide"><label>Dosen pengampu</label><div id="dosen"></div><button type="button" id="addDs">+ Tambah dosen</button></div>
+    <label>Tulisan di layar timer<select id="msgMode"><option value="quote">Quotes lucu (berganti tiap menit)</option><option value="custom">Tulisan sendiri</option><option value="none">Tidak ditampilkan</option></select></label>
+    <label id="msgWrap" hidden>Isi tulisan<input id="msgText" maxlength="200" placeholder="Mis. Dilarang membuka ponsel selama ujian"></label>
+    <label>Durasi (menit)<input id="dur" type="number" min="1" max="600" value="100" required></label>
+    <label>Jam mulai<input id="start" type="time" required></label>
+    <label>Jam selesai<input id="end" type="time" required></label>
+  </div>
+  <div class="row"><button type="button" id="now">Mulai dari jam sekarang</button><button>Tampilkan timer</button><button type="button" class="pri" id="startSetup">Start</button></div>
+</form>
+
+<section id="view" class="card" hidden>
+  <div id="vMk"></div>
+  <div id="vDs"></div>
+  <p id="quote"></p>
+  <div class="sub" id="status"></div>
+  <div id="left" role="timer">00:00</div>
+  <div class="barw"><div class="bar" id="pbar" role="progressbar" aria-label="Persentase waktu ujian" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div><div id="ticks"></div></div>
+  <div id="pct">0%</div>
+  <div class="stats">
+    <div><span>Jam mulai</span><b id="vS"></b></div>
+    <div><span>Jam sekarang</span><b id="clock"></b></div>
+    <div><span>Jam selesai</span><b id="vE"></b></div>
+    <div><span>Durasi</span><b id="vD"></b></div>
+  </div>
+  <div class="row">
+    <button id="go" class="pri">Start</button>
+    <button id="reset">Reset</button>
+    <button id="alarm" type="button"></button>
+    <button id="stopAlarm" class="pri" hidden>Matikan alarm</button>
+    <button id="full">Layar penuh</button>
+    <button id="plus">+5 menit</button>
+    <button id="minus">−5 menit</button>
+    <button id="edit">Ubah pengaturan</button>
+  </div>
+</section>
+
+<datalist id="lmk"></datalist><datalist id="lds"></datalist>
+</main>
+<script>
+const MK=`MA1101 Matematika I|FI1101 Fisika Dasar I|KI1101 Kimia Dasar I|WI1101 Pancasila|WI1102 Berpikir Komputasional|WI1103 Pengantar Prinsip Keberlanjutan|WI1111 Laboratorium Fisika Dasar|WI1112 Laboratorium Kimia Dasar|WF1100 Pengenalan Teknik Mesin, Material, dan Dirgantara|FI1201 Fisika Dasar IIA|MA1203 Matematika IIC (Rekayasa I)|WI2005 Bahasa Indonesia|WI2001 Pengenalan Rekayasa dan Desain|WI2003 Olah Raga|WF1200 Gambar Teknik|WF1202 Statika Struktur|MT2101 Pengenalan Teknik Material|WF2101 Mekanika Material|MT2102 Kimia Polimer (P)|MT2103 Termodinamika Material|MT2104 Kimia Material Padatan (P)|MT2105 Sifat Mekanik dan Termal Material|WF2102 Aljabar Linear dan Persamaan Diferensial|MT2108 Mekanika Material|MT2201 Sifat Elektronik dan Magnetik Material|MT2202 Struktur, Sifat, dan Pemrosesan Logam|MT2203 Struktur, Sifat, dan Pemrosesan Polimer (P)|MT2204 Struktur, Sifat, dan Pemrosesan Keramik|MT2205 Statistika dan Pengujian Mekanik Material (P)|WI2002 Literasi Data dan Inteligensi Artifisial|MT3101 Fenomena Perpindahan Panas dan Massa|MT3102 Dasar Karakterisasi Material|MT3103 Pemrosesan dan Karakterisasi Material (P)|MT3104 Elektrokimia dan Korosi|MT3105 Material Komposit (P)|MT3106 Transformasi Fasa dan Perlakuan Termal|MT3201 Metode Komputasi dalam Teknik Material (P)|MT3202 Perspektif Biologi dalam Teknologi Material|WI2021 Manajemen Rekayasa Industri|WI2004 Bahasa Inggris|MT4001 Pemilihan, Perancangan, dan Pemrosesan Material|WI2006 Kewarganegaraan|WI201X Agama|MT4091 Kerja Praktik|MT4092 Tugas Sarjana|MT4011 Aspek Keberlanjutan dalam Teknologi Material|MT4012 Perancangan Percobaan|MT4031 Kapita Selekta Teknik Material A|MT4032 Kapita Selekta Teknik Material B|MT4033 Kapita Selekta Teknik Material C|MT4034 Kapita Selekta Teknik Material D|MT4035 Pengembangan Keprofesian Teknik Material A|MT4036 Pengembangan Keprofesian Teknik Material B|MT4037 Pengembangan Keprofesian Teknik Material C|MT4111 Mekanika Retakan Material|MT4112 Analisis Kegagalan|MT4113 Teknik Pembentukan Logam|MT4114 Teknik Penyambungan Material|MT4115 Metalurgi Serbuk|MT4116 Teknologi Karet (P)|MT4117 Material Semen dan Beton|MT4118 Teknologi Serat|MT4119 Material Refraktori|MT4121 Biomaterial|MT4122 Material untuk Tulang dan Gigi|MT4123 Polimer Hayati (P)|MT4124 Keramik Mutakhir|MT4125 Simulasi Medan Fasa|MT4126 Pemodelan Degradasi Material (P)|MT4127 Material Teknologi Baterai|MT4211 Pengujian Tidak Merusak|MT4212 Manajemen Material Berbasis Risiko|MT4213 Teknik Pengendalian Korosi|MT4214 Degradasi Material Polimer dan Komposit|MT4215 Teknik Pengecoran Logam (P)|MT4216 Teknik Manufaktur Komposit Polimer|MT4217 Kajian Umur Teknis|MT4218 Sifat dan Perlakuan Permukaan|MT4219 Superalloy Berbasis Nikel dan Aplikasinya|MT4221 Material Nano|MT4222 Rekayasa Permukaan Biomaterial|MT4223 Teknologi Daur Ulang Material (P)|MT4224 Informatika Material dan Data Besar|MT4225 Pemodelan Atomik dan Molekular Material|MT4226 Material untuk Pemanenan Energi Surya|MT4227 Material Teknologi Hidrogen|MT4228 Material Optik (P)`.split("|");
+const DS=["Afriyanti Sumboja, Ph.D.", "Arie Wibowo, S.Si., M.Si., Ph.D.", "Ir. Arif Basuki, M.Eng., Ph.D.", "Dr. Asep Ridwan Setiawan, S.T., M.Sc.", "Dr. Ir. Budi Hartono Setiamarga", "Ditho Ardiansyah Pulungan, S.T., M.Sc., Ph.D.", "Ir. Ekavianty Prajatelistia, S.T., M.S.Eng., Ph.D.", "Febri Baskoro, S.Pd., M.Sc., Ph.D.", "Ir. Firmansyah, S.T., M.T., IPM.", "Prof. Dr. Ir. Hermawan Judawisastra, M.Eng.", "Lia Amelia Tresna Wulan Asri, S.Si., M.Si., Ph.D.", "Dr.rer.nat. Mardiyati, S.Si., M.T.", "Dr.Eng. Raden Dadan Ramdan, S.T.", "Riska Rachmantyo, S.T., M.T.", "Dr. Riza Wirawan, M.T.", "Dr. Steven, S.T., M.T.", "Ir. Untung Ari Wibowo, S.T., M.T.", "Dr.Eng. Yorina Sarah Franscoise Lantang, S.T., M.Eng."];
+const QUOTES=[
+"Masih ada semester depan.",
+"Yang benar cuma nama dan NIM.",
+"Tenang, kertasmu juga bingung.",
+"Soalnya tidak sulit, hanya belum akrab.",
+"Jawaban tidak akan muncul di langit-langit.",
+"Langit-langit sudah dicek 40 orang, tetap kosong.",
+"Kalau lupa rumus, ingat nama sendiri dulu.",
+"Semangat, nilai E juga huruf.",
+"Kamu belajar semalam, soalnya belajar setahun.",
+"Yang keluar justru halaman yang kamu lewati.",
+"Catatan lengkapmu sedang istirahat di kos.",
+"Otak sedang memuat, mohon tunggu.",
+"Diagram fasa tidak berubah walau dipelototi.",
+"Titik eutektik ada, titik terang belum.",
+"Kekuatan luluhmu diuji hari ini.",
+"Jangan sampai mentalmu patah getas.",
+"Jadilah ulet, seperti baja yang baik.",
+"Retak boleh di spesimen, jangan di hati.",
+"Tegangan naik, regangan pikiran juga.",
+"Modulus sabarmu sedang diukur.",
+"Ini bukan creep, kamu memang mikirnya pelan.",
+"Fatigue itu nyata, apalagi di soal nomor lima.",
+"Korosi menyerang logam, soal menyerang mahasiswa.",
+"Ikatanmu dengan materi ternyata ikatan van der Waals.",
+"Hafalanmu menguap tanpa melewati fase cair.",
+"Entropi lembar jawabanmu terus meningkat.",
+"Energi aktivasi untuk mulai menulis cukup tinggi.",
+"Dislokasi bergerak, penamu juga harus.",
+"Butir halus itu kuat, tulisan halus itu susah dibaca.",
+"Annealing dulu pikiranmu, tarik napas pelan.",
+"Jangan quenching, nanti tegang.",
+"Polimer punya rantai panjang, soal essay juga.",
+"Keramik tahan panas, kamu tahan soal.",
+"Kompositmu hari ini: doa dan nekat.",
+"Difusi ilmu dari teman tidak diperbolehkan.",
+"Hukum Fick tidak berlaku untuk contekan.",
+"Hukum Hooke berlaku, hukum nyontek tidak.",
+"Satuan jangan lupa, dosen tidak pernah lupa.",
+"Megapascal dan gigapascal beda nasib.",
+"Kelvin dan Celsius bukan saudara kembar.",
+"Tanda minus kecil, dampaknya sebesar remedial.",
+"Koma salah tempat, nilai ikut pindah.",
+"Kalkulatormu benar, inputnya yang kreatif.",
+"Cek mode kalkulator: derajat atau radian?",
+"Jawaban 3,14 belum tentu pi, bisa jadi kebetulan.",
+"Hasil negatif untuk massa? Mari renungkan.",
+"Kalau jawabanmu indah bulat, curigalah sedikit.",
+"Kalau jawabanmu jelek sekali, mungkin itu benar.",
+"Grafik tanpa label hanyalah seni abstrak.",
+"Sumbu x dan y juga ingin dikenal.",
+"Tulis yang diketahui, walau cuma sedikit.",
+"Diketahui: soal. Ditanya: kenapa. Dijawab: entah.",
+"Penggaris bisa meluruskan garis, bukan nasib.",
+"Penghapus bekerja lebih keras daripada pena.",
+"Tip-ex tidak bisa menghapus penyesalan.",
+"Pulpen macet tahu kapan harus dramatis.",
+"Pensilmu patah, semangatmu jangan.",
+"Kertas buram adalah saksi perjuangan.",
+"Buramanmu penuh, lembar jawaban masih suci.",
+"Jangan lupa pindahkan jawaban dari buraman.",
+"Nama sudah ditulis? Bagus, progres pertama.",
+"NIM benar adalah kemenangan kecil.",
+"Nomor soal jangan tertukar, nanti dosen ikut bingung.",
+"Baca soalnya dua kali, paniknya sekali saja.",
+"Kata kecil bernama KECUALI suka menjebak.",
+"Soal bilang jelaskan, bukan curahkan isi hati.",
+"Essay panjang belum tentu benar, tapi terlihat niat.",
+"Dosen mencari konsep, bukan puisi.",
+"Tulisan rapi adalah sedekah untuk korektor.",
+"Kalau tulisanmu seperti sandi, siapkan kuncinya.",
+"Korektor juga manusia, jangan diuji dengan cakar ayam.",
+"Jawaban kosong tidak pernah dapat poin kasihan.",
+"Tulis rumusnya, siapa tahu berbuah nilai.",
+"Setengah benar lebih baik daripada kosong penuh.",
+"Nomor yang susah ditinggal dulu, bukan dilupakan.",
+"Kerjakan yang mudah, kalau ketemu.",
+"Nomor satu susah? Masih ada nomor dua.",
+"Semua nomor susah? Selamat, kita setara.",
+"Teman di sebelah juga sedang mengarang.",
+"Yang menulis cepat belum tentu tahu jalan.",
+"Teman minta kertas tambahan, jangan minder.",
+"Dia minta kertas lagi, mungkin salah semua.",
+"Matamu di kertasmu, hatimu boleh ke liburan.",
+"Leher panjang tidak menambah IPK.",
+"Lirik kanan kiri hanya untuk menyeberang.",
+"Pengawas melihat, bahkan saat kelihatan main ponsel.",
+"Kejujuran tidak kena remedial.",
+"Nilai asli lebih enak ditidurkan.",
+"Jangan pinjam jawaban, tidak ada paket cicilan.",
+"Telepati tidak termasuk alat tulis resmi.",
+"Kode batuk sudah usang dan dilarang.",
+"Ponsel diam di tas, biarkan ia merenung.",
+"Smartwatch cukup jadi jam, atau simpan sekalian.",
+"Menatap jam tidak membuatnya melambat.",
+"Waktu berjalan, penamu jangan duduk.",
+"Lima menit melamun sama dengan satu soal.",
+"Jam dinding tidak punya tombol jeda.",
+"Kalau waktu bisa di-rewind, kamu pasti belajar.",
+"Sistem kebut semalam meminta pertanggungjawaban.",
+"Janji belajar dari awal semester, apa kabar?",
+"Slide 87 halaman menyapamu dari kejauhan.",
+"Kamu bilang nanti, nanti sekarang sudah datang.",
+"Grup kelas ramai tadi malam, sekarang hening.",
+"Terima kasih kepada teman pembuat rangkuman.",
+"Rangkuman sudah difoto, belum tentu dibaca.",
+"Stabilo warna-warni tidak otomatis masuk kepala.",
+"Buku tebal di bawah bantal tidak menyerap.",
+"Video tutorial kecepatan dua kali, paham setengah kali.",
+"Kamu yakin tadi paham, saat dosen yang mengerjakan.",
+"Contoh soal mudah, soal ujian sudah dewasa.",
+"Kisi-kisi itu kisi-kisi, bukan janji.",
+"Katanya mirip tahun lalu. Tahun lalu yang mana?",
+"Ujian buka buku, tapi bukunya tetap tertutup misteri.",
+"Cheat sheet buatanmu lebih rapi dari hidupmu.",
+"Font ukuran 3 adalah karya seni rekayasa.",
+"Kopi ketiga mulai menjawab soal sendiri.",
+"Perut berbunyi, konsentrasi mengungsi.",
+"Nasi padang menunggu di garis akhir.",
+"Fokus dulu, seblak bisa belakangan.",
+"Es teh setelah ujian terasa seperti wisuda.",
+"Indomie malam ini adalah hadiah, apa pun hasilnya.",
+"Kantin masih buka, harapan juga.",
+"Ngantuk? Duduk tegak, bukan tegak lurus bantal.",
+"Kursi ini bukan kasur, meski menggoda.",
+"Ruang ber-AC, keringat tetap produktif.",
+"AC dingin, soal panas, seimbang.",
+"Kipas angin tidak bisa meniupkan jawaban.",
+"Hujan di luar, badai di lembar soal.",
+"Cuaca Bandung sejuk, soalnya tidak.",
+"Ganesha mengawasi dengan penuh pengertian.",
+"Thor saja butuh palu, kamu butuh pena.",
+"Petir ilham bisa menyambar kapan saja.",
+"Palu Thor berat, soal nomor tiga lebih berat.",
+"Kamu layak mengangkat pena ini.",
+"Superhero pun akan minta open book.",
+"Bahkan Avengers perlu belajar kelompok.",
+"Kalkulus sudah lewat, tapi dendamnya masih ada.",
+"Matriks itu bukan film, jangan menunggu aksi.",
+"Integral tanpa batas, seperti revisi.",
+"Turunan bisa dicari, keturunan jawaban tidak.",
+"Persamaan diferensial juga punya perasaan rumit.",
+"Statistika: peluangmu belum nol.",
+"Selang kepercayaan dirimu perlu diperlebar.",
+"Standar deviasi mood pagi ini tinggi.",
+"Simulasi panik sudah berhasil, hentikan programnya.",
+"Kodemu error, jawabanmu juga boleh debug.",
+"Titik koma tidak akan menyelamatkan esai ini.",
+"Proses iterasi: coba, salah, coret, coba.",
+"Asumsikan kamu bisa, lalu buktikan.",
+"Abaikan gesekan, jangan abaikan soal.",
+"Anggap gas ideal, anggap juga dirimu mampu.",
+"Sistem terisolasi: kamu dan lembar jawaban.",
+"Kesetimbangan tercapai saat panik sama dengan pasrah.",
+"Pasrah boleh, setelah semua nomor diisi.",
+"Doa jalan, tangan juga harus jalan.",
+"Restu ibu sudah ada, tinggal rumusnya.",
+"Ibumu percaya kamu bisa. Jangan bikin canggung.",
+"Orang tua bertanya kabar, jawab nanti saja.",
+"Gebetan tidak keluar di ujian, lupakan sebentar.",
+"Mantan tidak ada di kisi-kisi.",
+"Overthinking hanya boleh soal yang ada nomornya.",
+"Healing dijadwalkan setelah bel.",
+"Liburan tinggal beberapa coretan lagi.",
+"Akhir tahun sudah dekat, akhir soal semoga juga.",
+"Resolusi tahun depan: belajar lebih awal. Lagi.",
+"IPK naik turun, harga diri tetap utuh.",
+"Satu ujian tidak menentukan seluruh hidupmu.",
+"Nilaimu angka, kamu jauh lebih dari itu.",
+"Gagal paham hari ini, paham besok juga sah.",
+"Remedial adalah sekuel, semoga tidak trilogi.",
+"Semester pendek terdengar panjang di dompet.",
+"Mengulang itu pendalaman materi versi premium.",
+"UKT sudah dibayar, gunakan lembarnya.",
+"Kertas jawaban gratis, manfaatkan.",
+"Skripsi menanti, ini baru pemanasan.",
+"Calon insinyur dilarang menyerah sebelum bel.",
+"Insinyur hebat juga pernah salah satuan.",
+"Ilmuwan besar pun pernah menatap kosong.",
+"Newton dapat apel, kamu dapat soal.",
+"Archimedes berteriak eureka, kamu cukup dalam hati.",
+"Einstein pun akan membaca soalnya dulu.",
+"Kalau dapat ide, tulis sebelum kabur.",
+"Ilham datang lima menit sebelum selesai, seperti biasa.",
+"Jawaban nomor dua muncul saat mengerjakan nomor lima.",
+"Memorimu akan kembali tepat di parkiran.",
+"Di luar ruangan nanti, semua jawaban terasa mudah.",
+"Jangan bahas jawaban setelah ujian, demi kesehatan.",
+"Teman bilang gampang, izinkan ia sendirian.",
+"Jawaban beda dari teman? Bisa jadi dia salah.",
+"Jawaban sama dengan teman? Semoga dua-duanya benar.",
+"Yakin dulu, ragu seperlunya.",
+"Jawaban pertama sering jujur, periksa sebelum diganti.",
+"Mengubah jawaban lima kali adalah olahraga.",
+"Periksa ulang, siapa tahu dirimu tadi iseng.",
+"Sisa waktu bukan untuk menggambar di margin.",
+"Gambar kucingmu lucu, tapi tidak dinilai.",
+"Menulis maaf untuk dosen tidak menambah poin.",
+"Curhat di lembar jawaban tetap tidak berbobot SKS.",
+"Dosen sudah tahu kamu berusaha. Tunjukkan lagi.",
+"Soal dibuat dengan cinta yang sulit dipahami.",
+"Dosen membuat soal sambil tersenyum, itu tandanya.",
+"Soal ini sudah lulus uji tarik emosi.",
+"Hanya soal, bukan akhir dunia.",
+"Napas dulu, oksigen tidak dibatasi SKS.",
+"Kedip sesekali, matamu juga mahasiswa.",
+"Regangkan jari, bukan regangkan leher ke tetangga.",
+"Minum air, jangan minum harapan palsu.",
+"Senyum sedikit, soalnya tidak bisa membalas.",
+"Kamu sudah sampai ruang ujian, itu pencapaian.",
+"Datang tepat waktu saja sudah setengah heroik.",
+"Alarm berhasil membangunkanmu, sisanya giliranmu.",
+"Sepatu boleh salah pasang, rumus jangan.",
+"Belum mandi tidak masalah, asal sudah berpikir.",
+"Jaket almamater tidak memberi jawaban, hanya gaya.",
+"Kartu mahasiswa fotomu lebih tegang dari sekarang.",
+"Tanda tangan jangan lupa, latihan jadi orang sukses.",
+"Daftar hadir adalah soal termudah hari ini.",
+"Absen sudah terisi, lembar jawaban menyusul.",
+"Bangku depan kosong karena alasan yang kita tahu.",
+"Duduk di belakang tidak membuat soal mengecil.",
+"Meja penuh coretan leluhur, jangan dipercaya.",
+"Jawaban di meja itu dari mata kuliah lain.",
+"Suara kertas dibalik bukan lomba.",
+"Yang sudah selesai jangan pamer, kami rapuh.",
+"Orang pertama keluar bisa jenius atau ikhlas.",
+"Bertahanlah, keluar terakhir juga ada seninya.",
+"Jangan tergoda pulang, nomor empat belum pulang.",
+"Cek halaman belakang, sering ada kejutan.",
+"Ternyata soalnya bolak-balik. Sudah dicek?",
+"Instruksi di atas soal bukan hiasan.",
+"Disuruh pilih tiga, jangan kerjakan enam.",
+"Disuruh kerjakan semua, jangan pilih-pilih.",
+"Jelaskan dengan singkat, novelnya nanti saja.",
+"Gambarkan kurvanya, bukan perasaannya.",
+"Bandingkan dua material, bukan dirimu dengan orang lain.",
+"Sebutkan tiga contoh, jangan sebut nama mantan.",
+"Turunkan rumusnya, jangan turunkan semangat.",
+"Buktikan, walau dirimu sendiri belum yakin.",
+"Hitunglah, sambil sesekali menghitung berkah.",
+"Analisis kegagalan bisa dipraktikkan nanti, jangan sekarang.",
+"Uji tidak merusak, semoga mentalmu juga.",
+"Pemilihan material: pilih jawaban yang masuk akal.",
+"Perancangan percobaan: percobaan menjawab dengan nekat.",
+"Daur ulang materi semester lalu sangat dianjurkan.",
+"Baterai HP boleh habis, baterai otak jangan.",
+"Hidrogen itu ringan, andai soalnya juga.",
+"Material nano kecil, soalnya makro.",
+"Biomaterial cocok dengan tubuh, soal ini belum tentu.",
+"Superalloy tahan suhu tinggi, jadilah supermahasiswa.",
+"Semen butuh waktu mengeras, pemahaman juga.",
+"Beton kuat ditekan, kamu juga bisa.",
+"Serat halus tapi kuat, seperti tekadmu.",
+"Karet itu elastis, deadline tidak.",
+"Refraktori tahan api, semoga kamu tahan revisi.",
+"Las menyambung logam, tidak bisa menyambung ingatan.",
+"Pengecoran butuh cetakan, jawaban butuh konsep.",
+"Serbuk bisa dipadatkan, ilmu semalam belum tentu.",
+"Permukaan boleh tenang, dalamnya sedang transformasi fasa.",
+"Martensit lahir dari kejutan, seperti soal ini.",
+"Austenit stabil di suhu tinggi, emosimu belum.",
+"Kristal tersusun rapi, tidak seperti catatanmu.",
+"Amorf itu tak beraturan, mirip buramanmu.",
+"Cacat kristal wajar, salah hitung juga manusiawi.",
+"Vakansi ada di kisi, juga di lembar jawabanmu.",
+"Konduktor mengalirkan listrik, kamu alirkan tinta.",
+"Isolator menahan arus, jangan menahan jawaban.",
+"Magnet menarik besi, semoga kamu menarik nilai.",
+"Band gap bisa dilompati, gap pemahaman pelan-pelan.",
+"pH soal ini terasa sangat asam.",
+"Anoda berkorban, waktu tidurmu juga.",
+"Katoda terlindungi, nilaimu harus kamu lindungi sendiri.",
+"Katalis mempercepat reaksi, panik tidak termasuk.",
+"Viskositas pikiranmu agak tinggi pagi ini.",
+"Perpindahan panas terjadi, terutama di kepala.",
+"Konveksi, konduksi, radiasi, dan kebingungan.",
+"Termodinamika bilang mungkin, kinetika bilang nanti.",
+"Entalpi naik, hati jangan ciut.",
+"Gibbs sudah bebas, kamu sebentar lagi.",
+"Spontan itu energi bebas negatif, bukan jawab asal.",
+"Mikroskop bisa melihat butir, tidak bisa melihat jawaban.",
+"Sinar-X tembus logam, tidak tembus lembar teman.",
+"Spektrum emosimu hari ini sangat lengkap.",
+"Sampel boleh gagal, kamu coba lagi.",
+"Data tidak bohong, tapi bisa salah disalin.",
+"Galat itu wajar, asal bukan 900 persen.",
+"Angka penting, tapi tidak perlu dua belas digit.",
+"Pembulatan terlalu dini, penyesalan terlalu lambat.",
+"Interpolasi boleh, mengarang tabel jangan.",
+"Ekstrapolasi harapan dilakukan dengan hati-hati.",
+"Faktor keamanan belajarmu tadi kurang dari satu.",
+"Beban maksimum: tiga soal dan satu kenangan.",
+"Deformasi elastis: nanti kamu akan pulih.",
+"Sedikit lagi, bahkan jika sedikitnya masih banyak.",
+"Selesaikan dengan gagah, seperti dewa petir.",
+"Apa pun hasilnya, hari ini kamu sudah berjuang.",
+"Bel belum bunyi, keajaiban masih boleh terjadi.",
+"Titik dua itu bukan jawaban, lanjutkan kalimatnya.",
+"Lembar kosong itu peluang, sayangnya peluang harus ditulisi.",
+"Otakmu bukan lambat, hanya sedang teliti berlebihan.",
+"Kalau bingung, mulai dari satuan."
+];
+const $=id=>document.getElementById(id);
+const fill=(id,a)=>a.forEach(v=>$(id).append(new Option(v,v)));
+fill("lmk",MK);fill("lds",DS);
+
+const p=n=>String(n).padStart(2,"0");
+const hm=d=>p(d.getHours())+":"+p(d.getMinutes());
+const mins=t=>{const[h,m]=t.split(":").map(Number);return h*60+m};
+const toT=m=>{m=((m%1440)+1440)%1440;return p(Math.floor(m/60))+":"+p(m%60)};
+const span=s=>{const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return(h?h+":":"")+p(m)+":"+p(s%60)};
+let exam=null;
+function addDs(v){
+  const row=document.createElement("div");row.className="dsr";
+  const i=document.createElement("input");i.setAttribute("list","lds");i.autocomplete="off";i.value=v||"";
+  i.placeholder="Pilih atau ketik nama beserta gelar";i.setAttribute("aria-label","Nama dosen pengampu");
+  const x=document.createElement("button");x.type="button";x.textContent="Hapus";x.className="del";
+  x.onclick=()=>{row.remove();tidy()};
+  row.append(i,x);$("dosen").append(row);tidy();return i;
+}
+function tidy(){const rows=[...$("dosen").children];rows.forEach((w,n)=>{w.querySelector("input").required=n===0;w.querySelector(".del").hidden=rows.length<2})}
+$("addDs").onclick=()=>addDs().focus();
+function theme(t){document.documentElement.dataset.theme=t;$("theme").textContent=t==="dark"?"Mode terang":"Mode gelap"}
+let t0;try{t0=localStorage.getItem("examinathor-theme")}catch(e){}
+theme(t0||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
+$("theme").onclick=()=>{const t=document.documentElement.dataset.theme==="dark"?"light":"dark";theme(t);try{localStorage.setItem("examinathor-theme",t)}catch(e){}};
+const save=()=>{try{localStorage.setItem("examinathor",JSON.stringify(exam))}catch(e){}};
+
+function syncEnd(){if($("start").value&&+$("dur").value>0)$("end").value=toT(mins($("start").value)+ +$("dur").value)}
+$("start").oninput=$("dur").oninput=syncEnd;
+$("end").oninput=()=>{if($("start").value&&$("end").value)$("dur").value=(mins($("end").value)-mins($("start").value)+1440)%1440||""};
+$("msgMode").onchange=()=>{$("msgWrap").hidden=$("msgMode").value!=="custom";if(!$("msgWrap").hidden)$("msgText").focus()};
+$("startSetup").onclick=()=>{
+  $("now").click();
+  if(!$("setup").reportValidity())return;
+  $("setup").requestSubmit();
+  exam.start=Date.now();save();render();
+};
+$("now").onclick=()=>{$("start").value=hm(new Date());syncEnd()};
+
+function show(on){$("setup").hidden=on;$("view").hidden=!on;if(on)render()}
+
+$("setup").onsubmit=e=>{
+  e.preventDefault();
+  const dur=+$("dur").value,[h,m]=$("start").value.split(":").map(Number),now=new Date();
+  const d=new Date();d.setHours(h,m,0,0);
+  // ujian yang melewati tengah malam
+  if(d-now>12*3600e3)d.setDate(d.getDate()-1);
+  else if(now-d>12*3600e3)d.setDate(d.getDate()+1);
+  exam={msgMode:$("msgMode").value,msg:$("msgText").value.trim(),mk:$("mk").value.trim(),ds:[...$("dosen").querySelectorAll("input")].map(i=>i.value.trim()).filter(Boolean),dur,start:d.getTime()};
+  save();show(true);
+};
+
+// urutan acak tanpa pengulangan, ganti tiap menit
+function quoteNow(now){
+  const n=QUOTES.length,from=exam.start||0,k=Math.floor((now-from)/60e3),seed=Math.floor(from/60e3);
+  let step=7+seed%90;
+  const gcd=(a,b)=>b?gcd(b,a%b):a;
+  while(gcd(step,n)>1)step++;
+  return QUOTES[(((seed+k*step)%n)+n)%n];
+}
+// ---- alarm (WebAudio; browser butuh satu interaksi klik agar suara boleh diputar)
+let ac,ringT,ringing=false,alarmedFor=0,alarmOn=true;
+try{alarmOn=localStorage.getItem("examinathor-alarm")!=="off"}catch(e){}
+function unlock(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}catch(e){}}
+addEventListener("pointerdown",unlock);addEventListener("keydown",unlock);
+function beep(at,f,d){
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.type="square";o.frequency.value=f;o.connect(g);g.connect(ac.destination);
+  g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(.35,at+.01);g.gain.exponentialRampToValueAtTime(.0001,at+d);
+  o.start(at);o.stop(at+d+.02);
+}
+function burst(){if(!ac)return;const t=ac.currentTime+.02;beep(t,988,.18);beep(t+.3,988,.18);beep(t+.6,1319,.3)}
+function stopRing(){clearInterval(ringT);ringing=false;$("stopAlarm").hidden=true}
+function startRing(){
+  stopRing();ringing=true;$("stopAlarm").hidden=false;
+  let n=0;const tick=()=>{if(n++>=15)return stopRing();burst()};
+  ringT=setInterval(tick,1500);tick();
+}
+function alarmLabel(){$("alarm").textContent="Alarm: "+(alarmOn?"nyala":"mati")}
+$("alarm").onclick=()=>{
+  unlock();alarmOn=!alarmOn;alarmLabel();
+  try{localStorage.setItem("examinathor-alarm",alarmOn?"on":"off")}catch(e){}
+  if(alarmOn)setTimeout(burst,50);else stopRing();
+};
+$("stopAlarm").onclick=stopRing;
+alarmLabel();
+
+let ticksFor=0;
+// garis tiap 30 menit berlalu + garis sisa 15, 5, dan 1 menit
+function drawTicks(dur){
+  const box=$("ticks");box.textContent="";
+  const add=(m,rem)=>{
+    if(m<=0||m>=dur)return;
+    const t=document.createElement("div"),i=document.createElement("i");
+    t.className="tk"+(rem?" r":"");t.style.left=(m/dur*100)+"%";
+    i.textContent=rem?"sisa "+(dur-m)+"′":m+"′";t.append(i);box.append(t);
+  };
+  for(let m=30;m<dur;m+=30)add(m,false);
+  [15,5,1].forEach(x=>add(dur-x,true));
+}
+function render(){
+  if(!exam)return;
+  const now=Date.now(),total=exam.dur*60e3,ready=exam.start==null,end=ready?null:exam.start+total;
+  const pct=ready?0:Math.min(100,Math.max(0,(now-exam.start)/total*100));
+  let status="Ujian berlangsung · sisa waktu",ms=end-now,cls="";
+  if(ready){status="Siap · tekan Start untuk memulai";ms=total}
+  else if(now<exam.start){status="Belum mulai · dimulai dalam";ms=exam.start-now}
+  else if(ms<=0){status="Waktu habis. Harap letakkan alat tulis.";ms=0;cls="bad"}
+  else if(ms<=5*60e3){cls="bad";status="Sisa waktu 5 menit terakhir"}
+  else if(ms<=15*60e3){cls="warn";status="Sisa waktu kurang dari 15 menit"}
+  const endAt=ready?0:exam.start+total;
+  if(!ready&&now>=endAt&&now-endAt<60e3&&alarmedFor!==endAt){alarmedFor=endAt;if(alarmOn)startRing()}
+  if(ready||now<endAt)stopRing();
+  $("view").className="card "+cls+(ringing?" ring":"");
+  $("status").textContent=status;
+  const mode=exam.msgMode||"quote",q=$("quote");
+  const qt=mode==="none"?"":mode==="custom"?(exam.msg||""):"“"+quoteNow(now)+"”";
+  if(q.textContent!==qt)q.textContent=qt;
+  if(ticksFor!==exam.dur){ticksFor=exam.dur;drawTicks(exam.dur)}
+  $("left").textContent=span(Math.ceil(ms/1000));
+  $("fill").style.width=pct+"%";
+  $("pbar").setAttribute("aria-valuenow",Math.floor(pct));
+  $("pct").textContent=(Math.floor(pct*10)/10).toFixed(1).replace(".",",")+"%";
+  $("vMk").textContent=exam.mk;$("vDs").textContent="Dosen pengampu: "+[].concat(exam.ds).join("; ");
+  $("clock").textContent=hm(new Date())+":"+p(new Date().getSeconds());
+  $("vS").textContent=ready?"--:--":hm(new Date(exam.start));$("vE").textContent=ready?"--:--":hm(new Date(end));
+  $("go").disabled=!ready&&now>=exam.start;
+  $("vD").textContent=exam.dur+" menit";
+}
+function adjust(n){exam.dur=Math.max(1,exam.dur+n);$("dur").value=exam.dur;syncEnd();save();render()}
+$("plus").onclick=()=>adjust(5);
+$("minus").onclick=()=>adjust(-5);
+$("go").onclick=()=>{exam.start=Date.now();$("start").value=hm(new Date());syncEnd();save();render()};
+// reset butuh dua klik agar tidak terpencet saat ujian
+let armed;
+function disarm(){clearTimeout(armed);armed=0;$("reset").textContent="Reset"}
+$("reset").onclick=()=>{
+  if(!armed){$("reset").textContent="Klik lagi untuk reset";armed=setTimeout(disarm,3000);return}
+  disarm();exam.start=null;save();render();
+};
+$("edit").onclick=()=>show(false);
+const toggleFull=()=>{try{const r=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();r&&r.catch(()=>{})}catch(e){}};
+$("full2").onclick=toggleFull;
+$("full").onclick=toggleFull;
+const _unused=()=>{try{const r=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();r&&r.catch(()=>{})}catch(e){}};
+
+try{
+  const s=JSON.parse(localStorage.getItem("examinathor"));
+  if(s&&s.dur){
+    exam=s;$("msgMode").value=s.msgMode||"quote";$("msgText").value=s.msg||"";$("msgMode").onchange();$("mk").value=s.mk;[].concat(s.ds).forEach(addDs);$("dur").value=s.dur;$("start").value=hm(s.start?new Date(s.start):new Date());syncEnd();
+    if(!s.start||Date.now()<s.start+s.dur*60e3)show(true);
+  }
+}catch(e){}
+if(!$("dosen").children.length)addDs();
+if(!$("start").value){$("start").value=hm(new Date());syncEnd()}
+setInterval(render,250);
+</script>
+</body>
+</html>
