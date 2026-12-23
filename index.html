@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ExaminaThor</title>
+<meta name="theme-color" content="#0a0a0a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="claude:search" content="ExaminaThor adalah timer ujian. Pengawas mengisi mata kuliah, dosen pengampu, durasi dan jam mulai, lalu layar menampilkan jam, sisa waktu, dan persentase ujian berjalan.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div class="top"><h1><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M9 0 1 12h5l-1 8 10-13H9z"/></svg> Examina<b>Thor</b></h1><span class="row"><button type="button" id="full2">Layar penuh</button><button type="button" id="theme"></button></span></div>
+
+<form id="setup" class="card">
+  <div class="sub">Pengaturan oleh pengawas ujian<span id="offline" hidden> · siap dipakai offline</span></div>
+  <div class="grid">
+    <label class="wide">Mata kuliah<input id="mk" required aria-autocomplete="list" placeholder="Ketik nama atau kode, mis. MT2103 (semua prodi bisa dicari)" autocomplete="off"></label>
+    <label>Program studi / KK<select id="prodi">
+      <optgroup label="FTMD">
+        <option>Teknik Material</option><option>Teknik Mesin</option><option>Teknik Dirgantara</option>
+        <option value="__FTMD__">Semua (FTMD)</option>
+      </optgroup>
+      <optgroup label="SITH">
+        <option>Biologi</option>
+        <option>Mikrobiologi</option>
+        <option>Rekayasa Hayati</option>
+        <option>Rekayasa Pertanian</option>
+        <option>Rekayasa Kehutanan</option>
+        <option>Teknologi Pasca Panen</option>
+        <option value="__SITH__">Semua (SITH)</option>
+      </optgroup>
+      <optgroup label="FMIPA">
+        <option>Matematika</option>
+        <option>Fisika</option>
+        <option>Astronomi</option>
+        <option>Kimia</option>
+        <option>Aktuaria</option>
+        <option value="__FMIPA__">Semua (FMIPA)</option>
+      </optgroup>
+      <optgroup label="FTSL">
+        <option>Teknik Sipil</option>
+        <option>Teknik Lingkungan</option>
+        <option>Teknik Kelautan</option>
+        <option>Rekayasa Infrastruktur Lingkungan</option>
+        <option>Teknik Pengelolaan Sumber Daya Air</option>
+        <option value="__FTSL__">Semua (FTSL)</option>
+      </optgroup>
+      <optgroup label="STEI">
+        <option>Teknik Elektro</option>
+        <option>Teknik Informatika</option>
+        <option>Teknik Tenaga Listrik</option>
+        <option>Teknik Telekomunikasi</option>
+        <option>Sistem dan Teknologi Informasi</option>
+        <option>Teknik Biomedis</option>
+        <option value="__STEI__">Semua (STEI)</option>
+      </optgroup>
+      <optgroup label="FTI">
+        <option>Teknik Kimia</option>
+        <option>Teknik Fisika</option>
+        <option>Teknik Industri</option>
+        <option>Teknik Pangan</option>
+        <option>Manajemen Rekayasa</option>
+        <option>Teknologi Bioenergi dan Kemurgi</option>
+        <option value="__FTI__">Semua (FTI)</option>
+      </optgroup>
+      <optgroup label="FITB">
+        <option>Meteorologi</option>
+        <option>Oseanografi</option>
+        <option>Teknik Geodesi dan Geomatika</option>
+        <option>Teknik Geologi</option>
+        <option value="__FITB__">Semua (FITB)</option>
+      </optgroup>
+      <optgroup label="FTTM">
+        <option>Teknik Pertambangan</option>
+        <option>Teknik Perminyakan</option>
+        <option>Teknik Geofisika</option>
+        <option>Teknik Metalurgi</option>
+        <option>Teknik Geotermal</option>
+        <option value="__FTTM__">Semua (FTTM)</option>
+      </optgroup>
+      <optgroup label="SF">
+        <option>Sains dan Teknologi Farmasi</option>
+        <option>Farmasi Klinik dan Komunitas</option>
+        <option>Ilmu Keolahragaan</option>
+        <option value="__SF__">Semua (SF)</option>
+      </optgroup>
+      <optgroup label="SBM">
+        <option>Manajemen</option>
+        <option>Kewirausahaan</option>
+        <option value="__SBM__">Semua (SBM)</option>
+      </optgroup>
+      <optgroup label="SAPPK">
+        <option>Arsitektur</option>
+        <option>Perencanaan Wilayah dan Kota</option>
+        <option value="__SAPPK__">Semua (SAPPK)</option>
+      </optgroup>
+      <optgroup label="FSRD">
+        <option>Seni Rupa</option>
+        <option>Kriya</option>
+        <option>Desain Interior</option>
+        <option>Desain Komunikasi Visual</option>
+        <option>Desain Produk</option>
+        <option value="__FSRD__">Semua (FSRD)</option>
+      </optgroup>
+      <optgroup label="Lainnya">
+        <option value="__LAIN__">Matkul lintas fakultas (minor)</option>
+      </optgroup>
+      <option value="">Semua (semua fakultas)</option>
+    </select></label>
+    <div class="wide"><label>Dosen pengampu</label><div id="dosen"></div><button type="button" id="addDs">+ Tambah dosen</button></div>
+    <label>Tulisan di layar timer<select id="msgMode"><option value="quote">Quotes lucu (berganti tiap menit)</option><option value="custom">Tulisan sendiri</option><option value="none">Tidak ditampilkan</option></select></label>
+    <label id="msgWrap" hidden>Isi tulisan<input id="msgText" maxlength="200" placeholder="Mis. Dilarang membuka ponsel selama ujian"></label>
+    <label>Ruang (opsional)<input id="room" maxlength="40" placeholder="Mis. 9009" autocomplete="off"></label>
+    <label>Sifat ujian<select id="kind"><option value="">Tidak ditampilkan</option><option>Tutup buku</option><option>Buka buku</option><option>Buka 1 lembar catatan</option><option>Tutup buku, boleh kalkulator</option></select></label>
+    <label>Durasi (menit)<input id="dur" type="number" min="1" max="600" value="100" required></label>
+    <label>Jam mulai<input id="start" type="time" required></label>
+    <label>Jam selesai<input id="end" type="time" required></label>
+  </div>
+  <div class="row"><button type="button" id="now">Mulai dari jam sekarang</button><button>Jadwalkan sesuai jam mulai</button><button type="button" class="pri" id="startSetup">Mulai sekarang</button></div>
+</form>
+
+<section id="view" class="card" hidden>
+  <div id="vMk"></div>
+  <div id="vDs"></div>
+  <div id="vDt"></div>
+  <p id="quote"></p>
+  <div class="sub" id="status" aria-live="polite"></div>
+  <div id="left" role="timer">00:00</div>
+  <div class="barw"><div class="bar" id="pbar" role="progressbar" aria-label="Persentase waktu ujian" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div><div id="ticks"></div></div>
+  <div id="pct">0%</div>
+  <div class="stats">
+    <div><span>Jam mulai</span><b id="vS"></b></div>
+    <div><span>Jam sekarang</span><b id="clock"></b></div>
+    <div><span>Jam selesai</span><b id="vE"></b></div>
+    <div><span>Durasi</span><b id="vD"></b></div>
+  </div>
+  <div id="sound" hidden>Suara alarm belum aktif. Ketuk layar sekali.</div>
+  <div class="row ctl">
+    <div class="grp" role="group" aria-label="Ujian">
+      <button id="go" class="pri">Mulai sekarang</button>
+      <button id="pause" type="button">Jeda</button>
+      <button id="stopAlarm" class="pri" hidden>Matikan alarm</button>
+      <button id="annBtn" type="button">Pengumuman</button>
+      <button id="reset">Reset</button>
+    </div>
+    <div class="grp" role="group" aria-label="Waktu">
+      <button id="minus">−5 menit</button>
+      <button id="plus">+5 menit</button>
+    </div>
+    <div class="grp" role="group" aria-label="Tampilan">
+      <button id="fminus" type="button" aria-label="Perkecil tulisan">A−</button>
+      <button id="fplus" type="button" aria-label="Perbesar tulisan">A+</button>
+      <button id="full">Layar penuh</button>
+    </div>
+    <div class="grp" role="group" aria-label="Pengaturan">
+      <button id="alarm" type="button"></button>
+      <button id="awake" type="button"></button>
+      <button id="edit">Ubah pengaturan</button>
+    </div>
+  </div>
+</section>
+
+<dialog id="annDlg" aria-labelledby="annTitle">
+  <form method="dialog">
+    <label id="annTitle">Pengumuman di layar timer<input id="annText" maxlength="200" placeholder="Mis. Soal no. 3: E = 200 GPa"></label>
+    <div class="row"><button value="cancel">Batal</button><button value="clear">Hapus pengumuman</button><button value="ok" class="pri">Tampilkan</button></div>
+  </form>
+</dialog>
+
+<div id="hint" hidden>Ketuk dua kali atau tekan Esc untuk keluar layar penuh</div>
+
+</main>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
